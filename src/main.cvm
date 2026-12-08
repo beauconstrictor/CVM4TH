@@ -1,0 +1,85 @@
+import str
+import io
+import is
+
+extend exceptions: (x-stack, undefined-word)
+
+struct stack: (
+  data[16]: int
+  top: ptr
+)
+
+struct word: (
+  name[16]: char
+  code: ptr
+  is-builtin: bool
+)
+
+var dict[256]: word
+var words: int
+
+var dstack: stack
+
+{:init-stack < -- >
+  (put dstack stack.data
+       dstack stack.top)
+}
+
+{:push <val -- > <!x-stack>
+  (if-else (eq (get dstack stack.top)
+               (add dstack stack.data (size stack.data))) {
+    (raise exceptions.x-stack)
+    drop
+  } {
+    (put (get dstack stack.top))
+    (put (add (get dstack stack.top) (width stack.data)) dstack stack.top)
+  })
+}
+
+{:pop < -- val> <!x-stack>
+  (if-else (eq (get dstack stack.top) dstack stack.data) {
+    (raise exceptions.x-stack)
+    -1
+  } {
+    (put (sub (get dstack stack.top) (width stack.data)) dstack stack.top)
+    (get (get dstack stack.top))
+  })
+}
+
+{:exec-word <*word -- > <!*>
+  (throw "word found!")
+}
+
+{:exec-tok <tok -- end> <!*>
+  (if-else (is.digit (load dup)) {
+    (push (io.geti))
+  } {
+    var i: int
+    var s: str (put s)
+    var w: ptr
+    var found: bool
+
+    (while {(and (lt (get i) (get words)) (not (load found)))} {
+      (put (at words (width words) (get i)) w)
+      (if (str.cmp (get s) (get w) word.name) {
+        (store true found)
+      })
+
+      (do {inc} i)
+    })
+
+    (if-else (not (load found)) {
+      (raise exceptions.undefined-word)
+    } {
+      (exec-word (get w))
+    })
+  })
+}
+
+{:main
+  init-stack
+
+  (exec-tok "123")
+  (exec-tok "12")
+  (exec-tok "add")
+}
