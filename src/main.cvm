@@ -95,7 +95,7 @@ var dstack: stack
 {:next-tok <tok -- next-tok>
   var s: str (put s)
 
-  (while {(and (load (get s)) (not (is.space (load (get s)))))} {
+  (while {(load (get s))} {
     (do {inc} s)
   })
 
@@ -123,19 +123,23 @@ var dstack: stack
   (register-builtin "." { (io.puti pop) (io.putc ' ') })
 }
 
+{:exec-line <line -- >
+  var s: str (put s)
+  var end: str (put (str.end (get s)) end)
+
+  (while {(lt (get s) (get end))} {
+    (exec-tok (get s))
+    (do {next-tok} s)
+  })
+}
+
 {:main
   init-stack
 
   (register-builtins)
 
-  "3 4 + ."
+  var buf[256]: char
 
-  (exec-tok dup)
-  next-tok
-  (exec-tok dup)
-  next-tok
-  (exec-tok dup)
-  next-tok
-  (exec-tok dup)
-  next-tok
+  (io.gets buf (size buf))
+  (exec-line buf)
 }
