@@ -6,17 +6,17 @@ extend exceptions: (x-stack, undefined-word)
 
 struct stack: (
   data[16]: int
-  top: ptr
+  top: ptr<int>
 )
 
 struct word: (
   name[16]: char
-  code: ptr
+  code: ptr<func|instruction>
   is-builtin: bool
 )
 
 var dict[256]: word
-var words: int
+var dict-len: int
 
 var dstack: stack
 
@@ -47,7 +47,13 @@ var dstack: stack
 }
 
 {:exec-word <*word -- > <!*>
-  (throw "word found!")
+  var w: ptr<word> (put w)
+
+  (if-else (get w) word.is-builtin {
+    (call (get (get w) word.code))
+  } {
+    (raise exceptions.not-implemented)
+  })
 }
 
 {:exec-tok <tok -- end> <!*>
@@ -56,11 +62,18 @@ var dstack: stack
   } {
     var i: int
     var s: str (put s)
-    var w: ptr
+    var w: ptr<word>
     var found: bool
 
-    (while {(and (lt (get i) (get words)) (not (load found)))} {
-      (put (at words (width words) (get i)) w)
+    (while {(and (lt (get i) (get dict-len)) (not (load found)))} {
+      (put (at dict (width dict-len) (get i)) w)
+
+      (io.puts (get w) word.name)
+      (io.putc ',')
+
+      (io.puts (get s))
+      io.putl
+
       (if (str.cmp (get s) (get w) word.name) {
         (store true found)
       })
@@ -68,18 +81,41 @@ var dstack: stack
       (do {inc} i)
     })
 
-    (if-else (not (load found)) {
-      (raise exceptions.undefined-word)
-    } {
+    (if-else (load found) {
       (exec-word (get w))
+    } {
+      (raise exceptions.undefined-word)
     })
   })
 }
 
+{:register-builtin <name block -- >
+  var block: func (put block)
+
+  var w: ptr (put (at dict (width dict) (get dict-len)) w)
+  (do {inc} dict-len)
+
+  (str.cpy (get w) word.name)
+
+  (put (get block) (get w) word.code)
+  (store true (get w) word.is-builtin)
+}
+
+{:register-builtins
+  (register-builtin "+" { (push (add pop pop swap)) })
+  (register-builtin "-" { (push (sub pop pop swap)) })
+  (register-builtin "*" { (push (mul pop pop swap)) })
+  (register-builtin "/" { (push (div pop pop swap)) })
+  (register-builtin "." { (io.puti pop) (io.putc ' ') })
+}
+
 {:main
   init-stack
+  
+  (register-builtins)
 
-  (exec-tok "123")
-  (exec-tok "12")
-  (exec-tok "add")
+  (exec-tok "3")
+  (exec-tok "4")
+  (exec-tok "+")
+  (exec-tok ".")
 }
