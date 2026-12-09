@@ -133,7 +133,8 @@ var dstack: stack
   var s: str (put s)
   var end: str (put (str.end (get s)) end)
 
-  (while {(lt (get s) (get end))} {
+  (while {(and (lt (get s) (get end))
+               (not raised))} {
     (exec-tok (get s))
     (do {next-tok} s)
   })
