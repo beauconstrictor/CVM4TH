@@ -2,7 +2,7 @@ import str
 import io
 import is
 
-extend exceptions: (x-stack, undefined-word, syntax-error)
+extend exceptions: (stack, undefined-word, syntax-error)
 
 struct stack: (
   data[16]: int
@@ -29,10 +29,10 @@ var dstack: stack
        dstack stack.top)
 }
 
-{:push <val -- > <!x-stack>
+{:push <val -- > <!stack>
   (if-else (eq (get dstack stack.top)
                (add dstack stack.data (size stack.data))) {
-    (raise exceptions.x-stack)
+    (raise exceptions.stack)
     drop
   } {
     (put (get dstack stack.top))
@@ -40,9 +40,9 @@ var dstack: stack
   })
 }
 
-{:pop < -- val> <!x-stack>
+{:pop < -- val> <!stack>
   (if-else (eq (get dstack stack.top) dstack stack.data) {
-    (raise exceptions.x-stack)
+    (raise exceptions.stack)
     -1
   } {
     (put (sub (get dstack stack.top) (width stack.data)) dstack stack.top)
@@ -149,8 +149,14 @@ var dstack: stack
   (io.puts welcome)
 
   (forever {
-    (io.gets buf (size buf))
-    (exec-line buf)
-    (io.puts " ok\n")
+    (catch {
+      (io.gets buf (size buf))
+      (exec-line buf)
+      (io.puts " ok\n")
+    } {
+      (io.puts "error: ")
+      (io.puts exception-name)
+      io.putl
+    })
   })
 }
