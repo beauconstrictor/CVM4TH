@@ -57,12 +57,19 @@ var dstack: stack
 }
 
 {:exec-tok <tok -- end> <!*>
-  (if-else (is.digit (load dup)) {
-    (push (io.geti))
+  var orig: str (put dup orig)
+  var s: str (put s)
+
+  (while {(and (load (get s)) (not (is.space (load (get s)))))} {
+    (do {inc} s)
+  })
+  (store 0 (get s))
+
+  (if-else (is.digit (load (get orig))) {
+    (push (get orig) (io.geti))
     -- TODO: check that the entire word is a number
   } {
     var i: int
-    var s: str (put s)
     var w: ptr<word>
     var found: bool
 
@@ -70,7 +77,7 @@ var dstack: stack
                  (not (load found)))} {
       (put (at dict (width dict) (get i)) w)
 
-      (if (str.cmp (get s) (get w) word.name) {
+      (if (str.cmp (get orig) (get w) word.name) {
         (store true found)
       })
 
@@ -85,11 +92,21 @@ var dstack: stack
   })
 }
 
+{:next-tok <tok -- next-tok>
+  var s: str (put s)
+
+  (while {(and (load (get s)) (not (is.space (load (get s)))))} {
+    (do {inc} s)
+  })
+
+  (inc (get s))
+}
+
 {:register-builtin <name block -- >
   var block: func (put block)
 
   var w: ptr (put (at dict (width dict) (get dict-len)) w)
-
+  
   (str.cpy (get w) word.name)
 
   (put (get block) (get w) word.code)
@@ -108,11 +125,17 @@ var dstack: stack
 
 {:main
   init-stack
-  
+
   (register-builtins)
 
-  (exec-tok "3")
-  (exec-tok "4")
-  (exec-tok "+")
-  (exec-tok ".")
+  "3 4 + ."
+
+  (exec-tok dup)
+  next-tok
+  (exec-tok dup)
+  next-tok
+  (exec-tok dup)
+  next-tok
+  (exec-tok dup)
+  next-tok
 }
