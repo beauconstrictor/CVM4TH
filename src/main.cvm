@@ -15,6 +15,10 @@ struct word: (
   is-builtin: bool
 )
 
+{:welcome "CVM Forth 0.0.0, copyright 2026 Beau Constrictor
+
+"}
+
 var dict[256]: word
 var dict-len: int
 
@@ -140,6 +144,11 @@ var dstack: stack
 
   var buf[256]: char
 
-  (io.gets buf (size buf))
-  (exec-line buf)
+  (io.puts welcome)
+
+  (forever {
+    (io.gets buf (size buf))
+    (exec-line buf)
+    (io.puts " ok\n")
+  })
 }
