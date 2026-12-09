@@ -69,31 +69,33 @@ var dstack: stack
   })
   (store 0 (get s))
 
-  (if-else (is.digit (load (get orig))) {
-    (push (get orig) (io.geti))
-    (if (ne (get s)) {
-      (raise exceptions.syntax-error)
-    })
-  } {
-    var i: int
-    var w: ptr<word>
-    var found: bool
+  (if (str.len (get orig)) {
+    (if-else (is.digit (load (get orig))) {
+      (push (get orig) (io.geti))
+      (if (ne (get s)) {
+        (raise exceptions.syntax-error)
+      })
+    } {
+      var i: int
+      var w: ptr<word>
+      var found: bool
 
-    (while {(and (lt (get i) (get dict-len))
-                 (not (load found)))} {
-      (put (at dict (width dict) (get i)) w)
+      (while {(and (lt (get i) (get dict-len))
+                   (not (load found)))} {
+        (put (at dict (width dict) (get i)) w)
 
-      (if (str.cmp (get orig) (get w) word.name) {
-        (store true found)
+        (if (str.cmp (get orig) (get w) word.name) {
+          (store true found)
+        })
+
+        (do {inc} i)
       })
 
-      (do {inc} i)
-    })
-
-    (if-else (load found) {
-      (exec-word (get w))
-    } {
-      (raise exceptions.undefined-word)
+      (if-else (load found) {
+        (exec-word (get w))
+      } {
+        (raise exceptions.undefined-word)
+      })
     })
   })
 }
