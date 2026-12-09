@@ -149,14 +149,15 @@ var dstack: stack
   (io.puts welcome)
 
   (forever {
-    (catch {
+    (try {
       (io.gets buf (size buf))
       (exec-line buf)
-      (io.puts " ok\n")
     } {
-      (io.puts "error: ")
+      (io.puts "not ok: ")
       (io.puts exception-name)
       io.putl
+    } {
+      (io.puts " ok\n")
     })
   })
 }
