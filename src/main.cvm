@@ -59,20 +59,16 @@ var dstack: stack
 {:exec-tok <tok -- end> <!*>
   (if-else (is.digit (load dup)) {
     (push (io.geti))
+    -- TODO: check that the entire word is a number
   } {
     var i: int
     var s: str (put s)
     var w: ptr<word>
     var found: bool
 
-    (while {(and (lt (get i) (get dict-len)) (not (load found)))} {
-      (put (at dict (width dict-len) (get i)) w)
-
-      (io.puts (get w) word.name)
-      (io.putc ',')
-
-      (io.puts (get s))
-      io.putl
+    (while {(and (lt (get i) (get dict-len))
+                 (not (load found)))} {
+      (put (at dict (width dict) (get i)) w)
 
       (if (str.cmp (get s) (get w) word.name) {
         (store true found)
@@ -93,12 +89,13 @@ var dstack: stack
   var block: func (put block)
 
   var w: ptr (put (at dict (width dict) (get dict-len)) w)
-  (do {inc} dict-len)
 
   (str.cpy (get w) word.name)
 
   (put (get block) (get w) word.code)
   (store true (get w) word.is-builtin)
+
+  (do {inc} dict-len)
 }
 
 {:register-builtins
