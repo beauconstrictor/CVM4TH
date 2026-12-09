@@ -2,7 +2,7 @@ import str
 import io
 import is
 
-extend exceptions: (x-stack, undefined-word)
+extend exceptions: (x-stack, undefined-word, syntax-error)
 
 struct stack: (
   data[16]: int
@@ -71,7 +71,9 @@ var dstack: stack
 
   (if-else (is.digit (load (get orig))) {
     (push (get orig) (io.geti))
-    -- TODO: check that the entire word is a number
+    (if (ne (get s)) {
+      (raise exceptions.syntax-error)
+    })
   } {
     var i: int
     var w: ptr<word>
