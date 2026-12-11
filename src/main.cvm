@@ -15,7 +15,7 @@ struct word: (
   is-builtin: bool
 )
 
-{:welcome "CVM Forth 0.0.0, copyright 2026 Beau Constrictor
+{:welcome "CVM4TH 0.0.0, Copyright 2026 Beau Constrictor
 
 "}
 
