@@ -5,7 +5,7 @@ import is
 extend exceptions: (stack, undefined-word, syntax-error)
 
 struct stack: (
-  data[16]: int
+  data[16]: 4<int|float>
   top: ptr<int>
 )
 
@@ -36,6 +36,20 @@ var dstack: stack
     drop
   } {
     (put (get dstack stack.top))
+    (put (add (get dstack stack.top) (width stack.data)) dstack stack.top)
+  })
+}
+
+{:push-float <*float -- > <!stack>
+  var f: ptr<float> (put f)
+
+  (if-else (eq (get dstack stack.top)
+               (add dstack stack.data (size stack.data))) {
+    (raise exceptions.stack)
+    drop
+  } {
+    (put (get (get f) float.mantissa) (get dstack stack.top))
+    (put (get (get f) float.exponent) (add (get dstack stack.top) 2))
     (put (add (get dstack stack.top) (width stack.data)) dstack stack.top)
   })
 }
