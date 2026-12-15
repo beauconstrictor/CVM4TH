@@ -5,6 +5,8 @@ import is
 
 extend exceptions: (stack, undefined-word, syntax-error)
 
+extend locals: (op-a, op-b, op-c)
+
 struct stack: (
   data[16]: float
   top: ptr<int>
@@ -161,11 +163,6 @@ var dstack: stack
   (store true (get w) compiled-word.is-builtin)
 
   (do {inc} dict-len)
-}
-
-extend locals: (op-a, op-b, op-c)
-
-{:register-operator
 }
 
 {:register-builtins
