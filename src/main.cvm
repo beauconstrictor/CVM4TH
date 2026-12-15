@@ -1,3 +1,4 @@
+import float
 import str
 import io
 import is
@@ -5,11 +6,11 @@ import is
 extend exceptions: (stack, undefined-word, syntax-error)
 
 struct stack: (
-  data[16]: 4<int|float>
+  data[16]: float
   top: ptr<int>
 )
 
-struct word: (
+struct compiled-word: (
   name[16]: char
   code: ptr<func|instruction>
   is-builtin: bool
@@ -19,7 +20,7 @@ struct word: (
 
 "}
 
-var dict[256]: word
+var dict[256]: compiled-word
 var dict-len: int
 
 var dstack: stack
@@ -29,16 +30,27 @@ var dstack: stack
        dstack stack.top)
 }
 
-{:push <val -- > <!stack>
+{:push <n -- > <!stack>
   (if-else (eq (get dstack stack.top)
                (add dstack stack.data (size stack.data))) {
     (raise exceptions.stack)
     drop
   } {
     (put (get dstack stack.top))
-    (put (add (get dstack stack.top) (width stack.data)) dstack stack.top)
+    (do {(add (width stack.data))} dstack stack.top)
   })
 }
+
+{:pop < -- val> <!stack>
+  (if-else (eq (get dstack stack.top) dstack stack.data) {
+    (raise exceptions.stack)
+    0
+  } {
+    (do {(sub (width stack.data))} dstack stack.top)
+    (get (get dstack stack.top))
+  })
+}
+
 
 {:push-float <*float -- > <!stack>
   var f: ptr<float> (put f)
@@ -48,27 +60,28 @@ var dstack: stack
     (raise exceptions.stack)
     drop
   } {
-    (put (get (get f) float.mantissa) (get dstack stack.top))
-    (put (get (get f) float.exponent) (add (get dstack stack.top) 2))
-    (put (add (get dstack stack.top) (width stack.data)) dstack stack.top)
+    (float.put (get f) (get dstack stack.top))
+    (do {(add (width stack.data))} dstack stack.top)
   })
 }
 
-{:pop < -- val> <!stack>
+{:pop-float <*f -- > <!stack>
+  var f: ptr<float> (put f)
+
   (if-else (eq (get dstack stack.top) dstack stack.data) {
     (raise exceptions.stack)
-    -1
+    0
   } {
-    (put (sub (get dstack stack.top) (width stack.data)) dstack stack.top)
-    (get (get dstack stack.top))
+    (do {(sub (width stack.data))} dstack stack.top)
+    (float.put (get dstack stack.top) (get f))
   })
 }
 
-{:exec-word <*word -- > <!*>
+{:exec-compiled-word <*compiled-word -- > <!*>
   var w: ptr<word> (put w)
 
-  (if-else (get w) word.is-builtin {
-    (call (get (get w) word.code))
+  (if-else (get w) compiled-word.is-builtin {
+    (call (get (get w) compiled-word.code))
   } {
     (raise exceptions.not-implemented)
   })
@@ -84,21 +97,34 @@ var dstack: stack
   (store 0 (get s))
 
   (if (str.len (get orig)) {
-    (if-else (is.digit (load (get orig))) {
-      (push (get orig) (io.geti))
-      (if (ne (get s)) {
+    (if-else (or (eq (load (get orig)) '-')
+                 (is.digit (load (get orig)))) {
+      var f: float
+      (io.getf (get orig) f)
+
+      (if-else (eq dup load 'f') {
+        (push-float f)
+        inc
+      } {
+        (nip (io.geti (get orig)))
+        push
+      })
+
+      var after: char (store load after)
+
+      (if (and (load after) (not (is.digit (load after)))) {
         (raise exceptions.syntax-error)
       })
     } {
       var i: int
-      var w: ptr<word>
+      var w: ptr<compiled-word>
       var found: bool
 
       (while {(and (lt (get i) (get dict-len))
                    (not (load found)))} {
         (put (at dict (width dict) (get i)) w)
 
-        (if (str.cmp (get orig) (get w) word.name) {
+        (if (str.cmp (get orig) (get w) compiled-word.name) {
           (store true found)
         })
 
@@ -106,7 +132,7 @@ var dstack: stack
       })
 
       (if-else (load found) {
-        (exec-word (get w))
+        (exec-compiled-word (get w))
       } {
         (raise exceptions.undefined-word)
       })
@@ -129,12 +155,17 @@ var dstack: stack
 
   var w: ptr (put (at dict (width dict) (get dict-len)) w)
   
-  (str.cpy (get w) word.name)
+  (str.cpy (get w) compiled-word.name)
 
-  (put (get block) (get w) word.code)
-  (store true (get w) word.is-builtin)
+  (put (get block) (get w) compiled-word.code)
+  (store true (get w) compiled-word.is-builtin)
 
   (do {inc} dict-len)
+}
+
+extend locals: (op-a, op-b, op-c)
+
+{:register-operator
 }
 
 {:register-builtins
@@ -143,6 +174,74 @@ var dstack: stack
   (register-builtin "*" { (push (mul pop pop swap)) })
   (register-builtin "/" { (push (div pop pop swap)) })
   (register-builtin "." { (io.puti pop) (io.putc ' ') })
+
+  (register-builtin "+f" {
+    (push-frame)
+    (push-local locals.op-a float)
+    (push-local locals.op-b float)
+    (push-local locals.op-c float)
+    (pop-float (ref-local locals.op-b))
+    (pop-float (ref-local locals.op-a))
+    (float.add (ref-local locals.op-a)
+               (ref-local locals.op-b)
+               (ref-local locals.op-c))
+    (push-float (ref-local locals.op-c))
+    (drop-frame)
+  })
+
+  (register-builtin "-f" {
+    (push-frame)
+    (push-local locals.op-a float)
+    (push-local locals.op-b float)
+    (push-local locals.op-c float)
+    (pop-float (ref-local locals.op-b))
+    (pop-float (ref-local locals.op-a))
+    (float.sub (ref-local locals.op-a)
+               (ref-local locals.op-b)
+               (ref-local locals.op-c))
+    (push-float (ref-local locals.op-c))
+    (drop-frame)
+  })
+
+  (register-builtin "*f" {
+    (push-frame)
+    (push-local locals.op-a float)
+    (push-local locals.op-b float)
+    (push-local locals.op-c float)
+    (pop-float (ref-local locals.op-b))
+    (pop-float (ref-local locals.op-a))
+    (float.mul (ref-local locals.op-a)
+               (ref-local locals.op-b)
+               (ref-local locals.op-c))
+    (push-float (ref-local locals.op-c))
+    (drop-frame)
+  })
+
+  (register-builtin "/f" {
+    (push-frame)
+    (push-local locals.op-a float)
+    (push-local locals.op-b float)
+    (push-local locals.op-c float)
+    (pop-float (ref-local locals.op-b))
+    (pop-float (ref-local locals.op-a))
+    (float.div (ref-local locals.op-a)
+               (ref-local locals.op-b)
+               (ref-local locals.op-c))
+    (push-float (ref-local locals.op-c))
+    (drop-frame)
+  })
+
+  (register-builtin "pi" {
+    (push-float float.pi)
+  })
+
+  (register-builtin ".f" {
+    (push-frame)
+    (push-local locals.op-a float)
+    (pop-float (ref-local locals.op-a))
+    (io.putf (ref-local locals.op-a))
+    (drop-frame)
+  })
 }
 
 {:exec-line <line -- >
@@ -167,7 +266,7 @@ var dstack: stack
 
   (forever {
     (try {
-      (io.gets buf (size buf))
+       (io.gets buf (size buf))
       (exec-line buf)
     } {
       (io.puts "not ok: ")
