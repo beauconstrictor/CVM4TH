@@ -232,6 +232,10 @@ var dstack: stack
     (push-float float.pi)
   })
 
+  (register-builtin "e" {
+    (push-float float.e)
+  })
+
   (register-builtin ".f" {
     (push-frame)
     (push-local locals.op-a float)
