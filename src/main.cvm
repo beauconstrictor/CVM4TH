@@ -131,7 +131,7 @@ var dstack: stack
         var f: float
         (io.getf (get orig) f)
 
-        (if-else (eq dup load 'f') {
+        (if-else (eq dup load 'e') {
           (push-float f)
           inc
         } {
@@ -172,7 +172,7 @@ var dstack: stack
   (register-builtin "/" { (push (div pop pop swap)) })
   (register-builtin "." { (io.puti pop) (io.putc ' ') })
 
-  (register-builtin "+f" {
+  (register-builtin "f+" {
     (push-frame)
     (push-local locals.op-a float)
     (push-local locals.op-b float)
@@ -186,7 +186,7 @@ var dstack: stack
     (drop-frame)
   })
 
-  (register-builtin "-f" {
+  (register-builtin "f-" {
     (push-frame)
     (push-local locals.op-a float)
     (push-local locals.op-b float)
@@ -200,7 +200,7 @@ var dstack: stack
     (drop-frame)
   })
 
-  (register-builtin "*f" {
+  (register-builtin "f*" {
     (push-frame)
     (push-local locals.op-a float)
     (push-local locals.op-b float)
@@ -214,7 +214,7 @@ var dstack: stack
     (drop-frame)
   })
 
-  (register-builtin "/f" {
+  (register-builtin "f/" {
     (push-frame)
     (push-local locals.op-a float)
     (push-local locals.op-b float)
@@ -236,7 +236,7 @@ var dstack: stack
     (push-float float.e)
   })
 
-  (register-builtin ".f" {
+  (register-builtin "f." {
     (push-frame)
     (push-local locals.op-a float)
     (pop-float (ref-local locals.op-a))
