@@ -32,7 +32,7 @@ var dstack: stack
        dstack stack.top)
 }
 
-{:check-overflow < -- > <!stack-underflow>
+{:check-overflow < -- > <!stack-overflow>
   (if (eq (get dstack stack.top)
                (add dstack stack.data (size stack.data))) {
     (raise exceptions.stack-overflow)
