@@ -3,7 +3,7 @@ import str
 import io
 import is
 
-extend exceptions: (stack, undefined-word, syntax-error)
+extend exceptions: (stack-overflow, stack-underflow, undefined-word, syntax-error)
 
 extend locals: (op-a, op-b, op-c)
 
@@ -32,10 +32,23 @@ var dstack: stack
        dstack stack.top)
 }
 
-{:push <n -- > <!stack>
-  (if-else (eq (get dstack stack.top)
+{:check-overflow < -- > <!stack-underflow>
+  (if (eq (get dstack stack.top)
                (add dstack stack.data (size stack.data))) {
-    (raise exceptions.stack)
+    (raise exceptions.stack-overflow)
+  })
+}
+
+{:check-underflow < -- > <!stack-underflow>
+  (if (eq (get dstack stack.top) dstack stack.data) {
+    (raise exceptions.stack-underflow)
+  })
+}
+
+{:push <n -- > <!stack-overflow>
+  check-overflow
+  
+  (if-else raised {
     drop
   } {
     (put (get dstack stack.top))
@@ -43,9 +56,8 @@ var dstack: stack
   })
 }
 
-{:pop < -- val> <!stack>
-  (if-else (eq (get dstack stack.top) dstack stack.data) {
-    (raise exceptions.stack)
+{:pop < -- val> <!stack-underflow>
+  (if-else raised {
     0
   } {
     (do {(sub (width stack.data))} dstack stack.top)
@@ -54,26 +66,23 @@ var dstack: stack
 }
 
 
-{:push-float <*float -- > <!stack>
+{:push-float <*float -- > <!stack-overflow>
   var f: ptr<float> (put f)
 
-  (if-else (eq (get dstack stack.top)
-               (add dstack stack.data (size stack.data))) {
-    (raise exceptions.stack)
-    drop
-  } {
+  check-overflow
+ 
+  (if (not raised) {
     (float.put (get f) (get dstack stack.top))
     (do {(add (width stack.data))} dstack stack.top)
   })
 }
 
-{:pop-float <*f -- > <!stack>
+{:pop-float <*f -- > <!stack-underflow>
   var f: ptr<float> (put f)
 
-  (if-else (eq (get dstack stack.top) dstack stack.data) {
-    (raise exceptions.stack)
-    0
-  } {
+  check-underflow
+
+  (if (not raised) {
     (do {(sub (width stack.data))} dstack stack.top)
     (float.put (get dstack stack.top) (get f))
   })
@@ -93,31 +102,14 @@ var dstack: stack
   var orig: str (put dup orig)
   var s: str (put s)
 
+  -- null-terminate the word
   (while {(and (load (get s)) (not (is.space (load (get s)))))} {
     (do {inc} s)
   })
   (store 0 (get s))
 
+  -- if the word is empty, just skip it 
   (if (str.len (get orig)) {
-    (if-else (or (eq (load (get orig)) '-')
-                 (is.digit (load (get orig)))) {
-      var f: float
-      (io.getf (get orig) f)
-
-      (if-else (eq dup load 'f') {
-        (push-float f)
-        inc
-      } {
-        (nip (io.geti (get orig)))
-        push
-      })
-
-      var after: char (store load after)
-
-      (if (and (load after) (not (is.digit (load after)))) {
-        (raise exceptions.syntax-error)
-      })
-    } {
       var i: int
       var w: ptr<compiled-word>
       var found: bool
@@ -136,20 +128,28 @@ var dstack: stack
       (if-else (load found) {
         (exec-compiled-word (get w))
       } {
-        (raise exceptions.undefined-word)
-      })
+        var f: float
+        (io.getf (get orig) f)
+
+        (if-else (eq dup load 'f') {
+          (push-float f)
+          inc
+        } {
+          (nip (io.geti (get orig)))
+          push
+        })
+
+        var after: char (store load after)
+
+        (if (load after) {
+          (raise exceptions.undefined-word)
+        })
     })
   })
 }
 
 {:next-tok <tok -- next-tok>
-  var s: str (put s)
-
-  (while {(load (get s))} {
-    (do {inc} s)
-  })
-
-  (inc (get s))
+  (inc str.end)
 }
 
 {:register-builtin <name block -- >
